@@ -1,31 +1,22 @@
 import { model, Schema } from 'mongoose';
+import { TAGS } from '../constants/tags';
 
 const noteSchema = new Schema(
   {
     title: {
       type: String,
-      required: true,
+      required: false,
       trim: true,
     },
     content: {
       type: String,
+      required: false,
       default: '',
       trim: true,
     },
     tag: {
       type: String,
-      enum: [
-        'Work',
-        'Personal',
-        'Meeting',
-        'Shopping',
-        'Ideas',
-        'Travel',
-        'Finance',
-        'Health',
-        'Important',
-        'Todo',
-      ],
+      enum: [...TAGS],
       default: 'Todo',
     },
   },

@@ -1,12 +1,12 @@
 import createHttpError from 'http-errors';
 import { Note } from '../models/note.js';
 
-// GET /notes
-export const getAllNotes = async (req, res) => {
-  const notes = await Note.find();
+// // GET /notes
+// export const getAllNotes = async (req, res) => {
+//   const notes = await Note.find();
 
-  res.status(200).json(notes);
-};
+//   res.status(200).json(notes);
+// };
 
 // GET /notes/:noteId
 export const getNoteById = async (req, res) => {
@@ -55,4 +55,33 @@ export const updateNote = async (req, res) => {
   }
 
   res.status(200).json(note);
+};
+
+// GET /notes пагінація
+export const getAllNotes = async (req, res) => {
+  // Отримуємо параметри пагінації
+  // і задаємо дефолтні значення
+  const { page = 1, perPage = 10 } = req.query;
+
+  const skip = (page - 1) * perPage;
+
+  // Створюємо базовий запит до колекції
+  const notesQuery = Note.find();
+
+  // Виконуємо одразу два запити паралельно
+  const [totalItems, notes] = await Promise.all([
+    notesQuery.clone().countDocuments(),
+    notesQuery.skip(skip).limit(perPage),
+  ]);
+
+  // Обчислюємо загальну кількість «сторінок»
+  const totalPages = Math.ceil(totalItems / perPage);
+
+  res.status(200).json({
+    page,
+    perPage,
+    totalItems,
+    totalPages,
+    notes,
+  });
 };

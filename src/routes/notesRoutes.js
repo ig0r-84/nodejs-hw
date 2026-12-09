@@ -7,22 +7,24 @@ import {
   deleteNote,
   updateNote,
 } from '../controllers/notesController.js';
+import { celebrate } from 'celebrate';
+import { createNoteSchema, getAllNotesSchema, noteIdSchema, updateNoteSchema } from '../validations/notesValidation.js';
 
 const router = Router();
 
 // GET /notes — отримати всі нотатки
-router.get('/notes', getAllNotes);
+router.get('/notes',celebrate(getAllNotesSchema), getAllNotes);
 
 // GET /notes/:noteId — отримати одну нотатку
-router.get('/notes/:noteId', getNoteById);
+router.get('/notes/:noteId', celebrate(noteIdSchema), getNoteById);
 
 // POST /notes — створити нотатку
-router.post('/notes', createNote);
+router.post('/notes', celebrate(createNoteSchema), createNote);
 
 // DELETE /notes/:noteId — видалити нотатку
-router.delete('/notes/:noteId', deleteNote);
+router.delete('/notes/:noteId',celebrate(noteIdSchema), deleteNote);
 
 // PATCH /notes/:noteId — оновити нотатку
-router.patch('/notes/:noteId', updateNote);
+router.patch('/notes/:noteId', celebrate(updateNoteSchema), updateNote);
 
 export default router;

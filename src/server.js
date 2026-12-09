@@ -8,6 +8,7 @@ import { notFoundHandler } from './middleware/notFoundHandler.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 import notesRoutes from './routes/notesRoutes.js';
+import { errors } from 'celebrate';
 
 dotenv.config();
 
@@ -22,8 +23,10 @@ app.use(logger);
 // Routes
 app.use(notesRoutes);
 
-// Middleware для неіснуючих маршрутів
+// Middleware для неіснуючих маршрутів (404)
 app.use(notFoundHandler);
+// обробка помилок celebrate (вадыдація)
+app.use(errors());
 
 // Middleware для обробки помилок
 app.use(errorHandler);

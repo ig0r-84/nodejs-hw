@@ -1,13 +1,6 @@
 import createHttpError from 'http-errors';
 import { Note } from '../models/note.js';
 
-// // GET /notes
-// export const getAllNotes = async (req, res) => {
-//   const notes = await Note.find();
-
-//   res.status(200).json(notes);
-// };
-
 // GET /notes/:noteId
 export const getNoteById = async (req, res) => {
   const { noteId } = req.params;
@@ -57,16 +50,30 @@ export const updateNote = async (req, res) => {
   res.status(200).json(note);
 };
 
-// GET /notes пагінація
+// GET /notes пагінація, фільтрація
 export const getAllNotes = async (req, res) => {
   // Отримуємо параметри пагінації
   // і задаємо дефолтні значення
-  const { page = 1, perPage = 10 } = req.query;
+  const { page = 1, perPage = 10, search, tag } = req.query;
 
   const skip = (page - 1) * perPage;
 
   // Створюємо базовий запит до колекції
   const notesQuery = Note.find();
+
+  // Пошук за title та content
+  if (search) {
+    notesQuery.where({
+      $or: [
+        { title: { $regex: search, $options: 'i' } },
+        { content: { $regex: search, $options: 'i' } },
+      ],
+    });
+  }
+  // Фільтрація за тегом
+  if (tag) {
+    notesQuery.where('tag').equals(tag);
+  }
 
   // Виконуємо одразу два запити паралельно
   const [totalItems, notes] = await Promise.all([

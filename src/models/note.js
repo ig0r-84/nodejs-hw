@@ -5,7 +5,7 @@ const noteSchema = new Schema(
   {
     title: {
       type: String,
-      required: false,
+      required: true,
       trim: true,
     },
     content: {
@@ -17,6 +17,8 @@ const noteSchema = new Schema(
     tag: {
       type: String,
       enum: [...TAGS],
+      trim: true,
+      required: false,
       default: 'Todo',
     },
   },

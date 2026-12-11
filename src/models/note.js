@@ -21,11 +21,16 @@ const noteSchema = new Schema(
       required: false,
       default: 'Todo',
     },
+    userId: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+    },
   },
   {
     timestamps: true,
   },
 );
 //index
-noteSchema.index({ tag: 1 });
+noteSchema.index({ tag: 1, userId: 1 });
 export const Note = model('Note', noteSchema);

@@ -13,7 +13,7 @@ export const registerUser = async (req, res) => {
     throw createHttpError(400, 'Email in use');
   }
 
-  // Хешуємо пароль re
+  // Хешуємо пароль
   const hashedPassword = await bcrypt.hash(password, 10);
 
   // Створюємо користувача в базі
@@ -67,4 +67,38 @@ export const logoutUser = async (req, res) => {
   res.clearCookie('refreshToken');
 
   res.status(204).send();
+};
+
+// Оновлення сесії користувача
+export const refreshUserSession = async (req, res) => {
+  const { sessionId, refreshToken } = req.cookies;
+
+  // Шукаємо сесію за sessionId та refreshToken
+  const session = await Session.findOne({
+    _id: sessionId,
+    refreshToken,
+  });
+
+  // Перевіряємо, чи існує сесія
+  if (!session) {
+    throw createHttpError(401, 'Session not found');
+  }
+
+  // Перевіряємо, чи не закінчився термін дії refresh-токена
+  if (Date.now() >= session.refreshTokenValidUntil.getTime()) {
+    throw createHttpError(401, 'Session token expired');
+  }
+
+  // Видаляємо стару сесію
+  await Session.deleteOne({ _id: sessionId });
+
+  // Створюємо нову сесію
+  const newSession = await createSession(session.userId);
+
+  // Встановлюємо нові cookies
+  setSessionCookies(res, newSession);
+
+  res.status(200).json({
+    message: 'Session refreshed',
+  });
 };

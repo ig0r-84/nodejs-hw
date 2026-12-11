@@ -13,7 +13,7 @@ export const registerUser = async (req, res) => {
     throw createHttpError(400, 'Email in use');
   }
 
-  // Хешуємо пароль
+  // Хешуємо пароль re
   const hashedPassword = await bcrypt.hash(password, 10);
 
   // Створюємо користувача в базі

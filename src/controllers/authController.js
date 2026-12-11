@@ -73,29 +73,39 @@ export const logoutUser = async (req, res) => {
 export const refreshUserSession = async (req, res) => {
   const { sessionId, refreshToken } = req.cookies;
 
-  // Шукаємо сесію за sessionId та refreshToken
+  if (!sessionId || !refreshToken) {
+    throw createHttpError(401, 'Missing session credentials');
+  }
+
+  //  Знаходимо поточну сесію за id сесії та рефреш токеном
   const session = await Session.findOne({
     _id: sessionId,
     refreshToken,
   });
 
-  // Перевіряємо, чи існує сесія
+  //  Якщо такої сесії нема, повертаємо помилку
   if (!session) {
     throw createHttpError(401, 'Session not found');
   }
 
-  // Перевіряємо, чи не закінчився термін дії refresh-токена
-  if (Date.now() >= session.refreshTokenValidUntil.getTime()) {
+  //  Якщо сесія існує, перевіряємо валідність рефреш токена
+  const isSessionTokenExpired = session.refreshTokenValidUntil < new Date();
+
+  // Якщо термін дії рефреш токена вийшов,
+  // видаляємо сесію і повертаємо помилку
+  if (isSessionTokenExpired) {
+    await session.deleteOne();
+    res.clearCookie('sessionId');
+    res.clearCookie('accessToken');
+    res.clearCookie('refreshToken');
     throw createHttpError(401, 'Session token expired');
   }
 
-  // Видаляємо стару сесію
-  await Session.deleteOne({ _id: sessionId });
+  //  Якщо всі перевірки пройшли добре, видаляємо поточну сесію
+  await session.deleteOne();
 
-  // Створюємо нову сесію
+  //  Створюємо нову сесію та додаємо кукі
   const newSession = await createSession(session.userId);
-
-  // Встановлюємо нові cookies
   setSessionCookies(res, newSession);
 
   res.status(200).json({

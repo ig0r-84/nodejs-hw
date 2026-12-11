@@ -13,6 +13,7 @@ import {
 
 // Маршрути
 const router = Router();
+
 // Маршрут для реєстрації
 router.post('/auth/register', celebrate(registerUserSchema), registerUser);
 // Маршрут для логіну

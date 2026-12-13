@@ -3,6 +3,11 @@ import { User } from '../models/user.js';
 import bcrypt from 'bcrypt';
 import { createSession, setSessionCookies } from '../services/auth.js';
 import { Session } from '../models/session.js';
+import jwt from 'jsonwebtoken';
+import { sendMail } from '../utils/sendMail.js';
+import handlebars from 'handlebars';
+import path from 'node:path';
+import fs from 'node:fs/promises';
 
 // Контролер для реєстрації:
 export const registerUser = async (req, res) => {
@@ -110,5 +115,92 @@ export const refreshUserSession = async (req, res) => {
 
   res.status(200).json({
     message: 'Session refreshed',
+  });
+};
+
+// Контролер для надсилання листа
+export const requestResetEmail = async (req, res) => {
+  const { email } = req.body;
+
+  const user = await User.findOne({ email });
+  // Якщо користувача нема — навмисно повертаємо ту саму "успішну"
+  // відповідь без відправлення листа (anti user enumeration).
+  if (!user) {
+    return res.status(200).json({
+      message: 'If this email exists, a reset link has been sent',
+    });
+  }
+
+  // Користувач є — генеруємо короткоживучий JWT і відправляємо лист
+  const resetToken = jwt.sign(
+    { sub: user._id, email },
+    process.env.JWT_SECRET,
+    { expiresIn: '15m' },
+  );
+
+  // 1. Формуємо шлях до шаблона
+  const templatePath = path.resolve('src/templates/reset-password-email.html');
+  // 2. Читаємо шаблон
+  const templateSource = await fs.readFile(templatePath, 'utf-8');
+  // 3. Готуємо шаблон до заповнення
+  const template = handlebars.compile(templateSource);
+  // 4. Формуємо із шаблона HTML документ з динамічними даними
+  const html = template({
+    name: user.username,
+    link: `${process.env.FRONTEND_DOMAIN}/reset-password?token=${resetToken}`,
+  });
+
+  try {
+    await sendMail({
+      from: process.env.SMTP_FROM,
+      to: email,
+      subject: 'Reset your password',
+      // 5. Передаємо HTML у функцію надписання пошти
+      html,
+    });
+  } catch (error) {
+    console.error('Email sending error:', error);
+    throw createHttpError(500, 'Failed to send reset email');
+  }
+
+  res.status(200).json({
+    message: 'If this email exists, a reset link has been sent',
+  });
+};
+
+// Зміна паролю
+export const resetPassword = async (req, res) => {
+  const { token, password } = req.body;
+
+  //Перевіряємо/декодуємо токен
+  let payload;
+  try {
+    payload = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    // Повертаємо помилку якщо проблема при декодуванні
+    throw createHttpError(401, 'Invalid or expired token');
+  }
+  //  Шукаємо користувача
+
+  const user = await User.findOne({
+    _id: payload.sub,
+    email: payload.email,
+  });
+
+  if (!user) {
+    throw createHttpError(404, 'User not found');
+  }
+
+  // Якщо користувач існує
+  // створюємо новий пароль і оновлюємо користувача
+  const hashedPassword = await bcrypt.hash(password, 10);
+  await User.updateOne({ _id: user._id }, { password: hashedPassword });
+
+  //Інвалідовуємо всі можливі попередні сесії користувача
+  await Session.deleteMany({ userId: user._id });
+
+  //Повертаємо успішну відповідь
+  res.status(200).json({
+    message: 'Password reset successfully. Please log in again.',
   });
 };
